@@ -27,6 +27,20 @@ import {verifyWorkedPackage} from './package-worked-course.mjs';
 
 /** Core's digest of a JSON value (services/api/src/repository.ts digestJson). */
 export const digestJson=value=>createHash('sha256').update(canonicalJson(value)).digest('hex');
+export function registryMatches(status, digest) {
+  return status?.configured === true && status.configurationDigest === digest;
+}
+
+/** Approval is release-scoped. Read back before allowing publication. */
+export async function ensureReleaseRegistry(call, releaseId, configuration) {
+  const route = `/api/admin/releases/${releaseId}/adaptation-registry`;
+  const digest = digestJson(configuration);
+  const current = (await call('GET', route)).value;
+  if (registryMatches(current, digest)) return false;
+  await call('POST', route, { expectedRegistryRevision: current.registryRevision, configuration });
+  assert(registryMatches((await call('GET', route)).value, digest), 'Packaged registry is not active on the target release');
+  return true;
+}
 /** The next review/publication action for a release state in the admin course view, or null when published. */
 export function nextTransition(state){
   const next={draft:'submit-review',pending_review:'approve',approved:'publish',published:null}[state];
@@ -107,12 +121,18 @@ async function main(){
     const releaseId=existing[0]?.id??(await call('POST',`/api/workspaces/${receipt.workspaceId}/releases`,course)).value.id;
     if(existing.length)process.stderr.write(`This release is already in the workspace; continuing from its current state.\n`);
     const catalog=(await call('GET','/api/admin/session')).value.courses.find(c=>c.workspaceId===receipt.workspaceId);assert(catalog,'Catalogue missing');
+    let registryApproved=false;
     const transitions=[];
     for(let step=0;;step++){
       assert(step<4,'Release state did not advance');
       const view=(await call('GET',`/api/admin/courses/${catalog.id}`)).value,release=view.releases.find(r=>r.id===releaseId);
       assert(release,'Release missing from the course view');
-      const action=nextTransition(release.state);if(!action)break;
+      const action=nextTransition(release.state);
+      if(!action){
+        // Also repairs a published release left behind by an interrupted older install.
+        if(await ensureReleaseRegistry(call,releaseId,registry))registryApproved=true;
+        break;
+      }
       const body={action};
       if(action==='publish'){
         const analysis=(await call('GET',`/api/admin/courses/${catalog.id}/releases/${releaseId}/publish-impact`)).value;
@@ -120,15 +140,12 @@ async function main(){
         process.stderr.write(impactLines(analysis).map(line=>`  ${line}\n`).join(''));
         const typed=await readConfirmation(`Type the version ${manifest.courseVersion} to publish it (anything else stops without publishing): `);
         if(typed!==manifest.courseVersion)throw new Error(`Publication not confirmed; the release stays ${release.state}. Run the installer again to continue.`);
+        registryApproved=await ensureReleaseRegistry(call,releaseId,registry);
         body.impactDigest=analysis.impactDigest;
       }
       await call('POST',`/api/admin/courses/${catalog.id}/releases/${releaseId}/transitions`,body,{'if-match':String(view.revision),'idempotency-key':randomUUID()});
       transitions.push(action);
     }
-    // The adaptation registry: approved once, for exactly these profiles.
-    const current=(await call('GET',`/api/admin/releases/${releaseId}/adaptation-registry`)).value;
-    const registryApproved=!(current.configured&&current.configurationDigest===digestJson(registry));
-    if(registryApproved)await call('POST',`/api/admin/releases/${releaseId}/adaptation-registry`,{expectedRegistryRevision:current.registryRevision,configuration:registry});
     const selected=(await call('GET',`/api/workspaces/${receipt.workspaceId}/courses`)).value;
     assert(selected.some(r=>r.id===releaseId&&r.digest===manifest.courseDigest),'Published release is not the selected catalogue release');
     console.log(JSON.stringify({installed:true,alreadyInstalled:existing.length>0&&!transitions.length&&!registryApproved,resumed:existing.length>0,transitions,registryApproved,releaseId,catalogId:catalog.id,

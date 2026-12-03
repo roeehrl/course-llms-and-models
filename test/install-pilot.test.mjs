@@ -37,3 +37,27 @@ test('the registry digest is Core\'s: SHA-256 of the canonical JSON, independent
   assert.equal(digestJson({b: 1, a: [2, {d: 3, c: 4}]}), digestJson({a: [2, {c: 4, d: 3}], b: 1}));
   assert.equal(digestJson({a: 1}), createHash('sha256').update('{"a":1}').digest('hex'));
 });
+
+test('a release requires active approval of its own shipped registry before rollout', async () => {
+  const { ensureReleaseRegistry } = await import('../scripts/install-pilot-course.mjs');
+  const configuration = { profiles: [] };
+  const active = { configured: true, configurationDigest: digestJson(configuration), registryRevision: 2 };
+  const missing = { configured: false, configurationDigest: null, registryRevision: 0 };
+  async function run(statuses, expected) {
+    const calls = [];
+    const call = async (method, route, body) => {
+      assert.equal(route, '/api/admin/releases/new-release/adaptation-registry');
+      calls.push(method);
+      if (method === 'POST') assert.deepEqual(body, { expectedRegistryRevision: statuses[0].registryRevision, configuration });
+      return { value: method === 'GET' && calls.length > 1 ? statuses[1] : statuses[0] };
+    };
+    if (expected === 'reject') await assert.rejects(ensureReleaseRegistry(call, 'new-release', configuration), /not active/);
+    else assert.equal(await ensureReleaseRegistry(call, 'new-release', configuration), expected);
+    assert.deepEqual(calls, expected === false ? ['GET'] : ['GET', 'POST', 'GET']);
+  }
+  await run([active], false);
+  await run([missing, active], true);
+  await run([missing, missing], 'reject');
+  await run([missing, { ...active, configurationDigest: 'wrong' }], 'reject');
+  await run([{ ...active, configured: false }, active], true);
+});

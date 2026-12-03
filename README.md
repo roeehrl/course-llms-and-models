@@ -67,19 +67,3 @@ changes) and publishes only after the operator types the exact version, sending 
 impact's digest as administration does. It resumes a release that is already in the
 workspace from its state (in review, approved, published), so a run stopped at the prompt
 is finished by running it again; on a complete install it changes nothing.
-
-### Deterministic pilot question recovery
-
-Run `node scripts/pilot-question-registry.mjs` to produce
-`dist/pilot-question-registry.json` for the operator performing release-specific
-registry approval. It contains grading keys and belongs on the server. Check the
-release declarations and both installed adapter digests before approval. This
-configuration selects only the built-in numeric and authored assessment bank
-adapters. On an installation with other approved profiles, preserve those profiles
-when updating its configuration.
-
-The registry covers the two choice/numeric families in each of the 56 lessons.
-Lesson one's coefficient trace uses a checked numeric recipe. Its transfer family
-has six distinct authored scenarios. Both keep the canonical family and objective.
-The banks, numeric domains, plan limits and enrollment budgets are finite. Core
-must handle exhaustion explicitly when no eligible unseen question remains.
