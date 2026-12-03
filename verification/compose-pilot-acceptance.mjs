@@ -59,6 +59,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {digestJson,registryMatches} from '../scripts/install-pilot-course.mjs';
 import {verifyWorkedPackage} from '../scripts/package-worked-course.mjs';
 import {harnessPassword} from './password-login.mjs';
 import {expectResponse} from './browser-responses.mjs';
@@ -157,6 +158,12 @@ async function main(){
     let view;for(const c of catalogs){const v=(await operator.call('GET',`/api/admin/courses/${c.id}`,undefined,'/api/admin/courses/:id')).value;if(v.releases.some(r=>selected.some(s=>s.id===r.id&&s.course_key===manifest.courseId))){view={...v,catalogId:c.id};break;}}
     const installed=checkInstalledRelease({selected,adminReleases:view?.releases,manifest});
     report.installed=installed;assert(installed.ok,`Installed course: ${installed.problems.join('; ')}`);step('installed',`${installed.version} ${installed.digest.slice(0,12)}`);
+
+    const registry=JSON.parse(await readFile(path.join(directory,'adaptation-registry.json'),'utf8'));
+    const digest=digestJson(registry);
+    const status=(await operator.call('GET',`/api/admin/releases/${installed.releaseId}/adaptation-registry`,undefined,'/api/admin/releases/:id/adaptation-registry')).value;
+    assert(registryMatches(status,digest),'Selected release lacks its active packaged recovery registry');
+    report.recoveryRegistry={releaseId:installed.releaseId,revision:status.registryRevision,digest};
 
     // Live providers decide how far the learner walk may go.
     const connections=(await operator.call('GET',`${wsPath}/provider-setup/connections`,undefined,'/api/admin/workspaces/:id/provider-setup/connections')).value.connections;
