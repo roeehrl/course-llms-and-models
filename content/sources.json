@@ -1,0 +1,69 @@
+[
+  {
+    "id": "rumelhart-1986",
+    "title": "Rumelhart, Hinton and Williams, Learning representations by back-propagating errors, Nature, 1986",
+    "url": "https://www.nature.com/articles/323533a0",
+    "reviewedAt": "2026-12-19T12:00:00Z",
+    "license": "Publisher copyright; cited for method, not copied"
+  },
+  {
+    "id": "baydin-2018",
+    "title": "Baydin, Pearlmutter, Radul and Siskind, Automatic differentiation in machine learning: a survey, JMLR, 2018 (arXiv 2015)",
+    "url": "https://arxiv.org/abs/1502.05767",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "vaswani-2017",
+    "title": "Vaswani et al., Attention Is All You Need, NeurIPS 2017",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "goodfellow-2016",
+    "title": "Goodfellow, Bengio and Courville, Deep Learning, MIT Press, 2016",
+    "url": "https://www.deeplearningbook.org/",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "hoffmann-2022",
+    "title": "Hoffmann et al., Training Compute-Optimal Large Language Models, 2022",
+    "url": "https://arxiv.org/abs/2203.15556",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "shoeybi-2019",
+    "title": "Shoeybi et al., Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism, 2019",
+    "url": "https://arxiv.org/abs/1909.08053",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "rajbhandari-2020",
+    "title": "Rajbhandari et al., ZeRO: Memory Optimizations Toward Training Trillion Parameter Models, 2020",
+    "url": "https://arxiv.org/abs/1910.02054",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "pope-2022",
+    "title": "Pope et al., Efficiently Scaling Transformer Inference, 2022",
+    "url": "https://arxiv.org/abs/2211.05102",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "sculley-2015",
+    "title": "Sculley et al., Hidden Technical Debt in Machine Learning Systems, NeurIPS 2015",
+    "url": "https://papers.nips.cc/paper/5656-hidden-technical-debt-in-machine-learning-systems",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "breck-2017",
+    "title": "Breck et al., The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction, IEEE Big Data 2017",
+    "url": "https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  },
+  {
+    "id": "micikevicius-2018",
+    "title": "Micikevicius et al., Mixed Precision Training, ICLR 2018",
+    "url": "https://arxiv.org/abs/1710.03740",
+    "reviewedAt": "2026-12-19T12:00:00Z"
+  }
+]
