@@ -66,8 +66,16 @@ assert len(course["chapters"]) == 5
 assert len(episodes) == 12
 assert len(course["assessments"]) == 72
 for episode in episodes:
-    text = " ".join(block["markdown"] for block in episode["blocks"] if block["type"] == "text")
-    assert len(text.split()) >= 180, episode["id"]
+    readable = [block for block in episode["blocks"] if block["type"] in ("text", "visual")]
+    assert readable[-1]["type"] == "visual", episode["id"]
+    assert sum(1 for block in readable if block["type"] == "visual") == 2, episode["id"]
+    for block in episode["blocks"]:
+        if block["type"] != "text":
+            continue
+        words = block["markdown"].split()
+        assert 220 <= len(words) <= 360, (episode["id"], block["id"], len(words))
+        for paragraph in block["markdown"].split("\n\n"):
+            assert len(paragraph.split()) <= 48, (episode["id"], block["id"], len(paragraph.split()))
     gate = next(gate for gate in course["gates"] if gate["id"] == episode["gateId"])
     families = {by_id[item_id]["familyId"] for item_id in gate["assessmentIds"]}
     assert len(families) >= 2

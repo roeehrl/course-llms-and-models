@@ -1,25 +1,37 @@
 # The MLOps loop: data, experiments, deploy, watch, fail
 
-A model that trained once is not a system. The loop that large teams actually run is:
+A model that trained once is not a system. The **MLOps loop** is the repeated path around that model: version the data, record the experiment, save a checkpoint, evaluate, deploy, monitor, and recover.
 
-1. Version the **data** and the tokenizer. A silent tokenizer change is a new model even if the weights file name did not change.
-2. Record the **experiment**: code revision, data version, hyperparameters, seed, and the metric that selected the checkpoint.
-3. Save **checkpoints** with a recovery rule you have tested.
-4. **Evaluate** on a frozen split, then decide whether the candidate may be served.
-5. **Deploy** a named checkpoint to named replicas.
-6. **Monitor** request rate, latency, error rate, and a quality signal that is not only the training loss.
-7. **Fail closed**: if the new replica is worse, roll back to the previous checkpoint. Do not leave a broken deploy in place while you debate the cause.
+Version the **tokenizer**, the program that turns text into token IDs. A tokenizer change can alter every input even when the weights look familiar. Record which data and which tokenizer the experiment used.
 
-Sculley et al. (2015) describe the hidden debt around this loop: undeclared consumers, data dependencies, and feedback loops. Breck et al. (2017) turn production readiness into tests: data tests, model tests, infrastructure tests and monitoring tests. A crash course cannot replace those tests. It can stop you from skipping the loop.
+A **checkpoint** is a saved snapshot. Evaluate it on a **frozen** split: a held-out set whose examples and scoring rule are not changed to improve the number. Deploy a named checkpoint, not "whatever file is newest".
 
-## Incidents keep facts separate from guesses
+**Validation NLL** is the average next-token loss on that validation split. If the new checkpoint has NLL `1.31` and the previous one has `1.18`, the increase is `1.31 - 1.18 = 0.13`. A higher NLL is worse.
 
-Write the measured facts first. Example: at 14:02 UTC the error rate on replica group B rose from 0.4% to 6.1%; replica group A, still on the previous checkpoint, stayed at 0.5%; the new checkpoint’s validation NLL had been 1.31 against 1.18 for the previous one. Those are computed or logged numbers. “The tokenizer must have changed” is a hypothesis until someone compares the tokenizer hashes. “Users are unhappy” is not a metric.
+**Fail closed** means that if monitoring shows the new replica is worse, roll back to the previous checkpoint first. Do not leave the worse replica in place while you debate the cause. A successful upload is not a successful deploy.
 
-Also keep work states separate. A job **computed** a gradient. A worker **submitted** a checkpoint. Storage **accepted** the bytes. The controller **credited** that checkpoint as current. A vendor invoice, if any, is a different record. Do not treat a successful upload as a successful deploy, or a successful deploy as evidence that quality held.
+The common mistake is to treat a finished training job as a finished system. The first picture steps through data, experiment, checkpoint, evaluate, deploy, monitor, and roll back. A later stage does not rewrite an earlier record.
 
-This last episode has no code gate. The numeric family computes a rate, a delta or a remaining rollback target from a short incident table. The second family asks which statement is still only a hypothesis.
+The check asks for an NLL difference, an error rate, or what fail-closed deployment does first. Subtract the two NLL values. Roll back before debugging.
 
-Finishing this path is practice. It is not a certificate, and it is not a claim that you can run a production cluster unsupervised.
+<!-- visual: mlops-loop-map -->
 
-Source notes, reviewed 19 Dec 2026: Sculley et al. (2015); Breck et al. (2017); compute-optimal training context from Hoffmann et al. (2022). The incident table is invented teaching material, not a real outage.
+## Facts first, guesses later
+
+Write the measured numbers first. An **error rate** is errors divided by requests. If an incident table shows 61 errors in 1000 requests, the rate is `61 / 1000 = 0.061`, which is `6.1` percent.
+
+A **percentage point** is a difference of rates, not a percent of a percent. Group B at `6.1` percent and group A at `0.5` percent differ by `6.1 - 0.5 = 5.6` percentage points.
+
+A split in error rate across replica groups is a **fact** when the table measured it. "The tokenizer must have changed" is a **hypothesis** until the tokenizer hashes are compared.
+
+A **hash** is a fingerprint of the tokenizer files. Matching hashes reject that hypothesis. A guess is not a measurement.
+
+Keep the evidence words separate. Storage **accepted** a checkpoint when the write completed. A controller **credited** it when that checkpoint was later marked current. Accepted then credited is two events. Neither word means a person was paid.
+
+The common mistake is to publish the cause before the measurement. The next picture steps through an invented incident table. Error rates and validation NLL are measured. The tokenizer claim stays a hypothesis. Fail closed rolls back the worse replica.
+
+The check asks for an error rate, a percentage-point gap, which sentence is still a hypothesis, which pair of evidence words matches two events, or what fail closed does first.
+
+Sources, reviewed 20 Dec 2026: Sculley et al. (2015); Breck et al. (2017); Hoffmann et al. (2022). The incident table is invented teaching material, not a real outage.
+
+<!-- visual: incident-facts -->

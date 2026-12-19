@@ -1,23 +1,39 @@
 # Scaled dot-product attention
 
-Attention lets one position read a weighted mix of values from other positions. For one query vector `q`, a stack of key vectors `K` and value vectors `V`, Vaswani et al. (2017) define
+**Attention** lets one position read a weighted mix of other positions. The **query** is the vector asking what to read. Each **key** is a vector that can match that question. The **value** is the content that position contributes if it is read.
 
-```text
-scores_i = (q · k_i) / sqrt(d_k)
-weights = softmax(scores)
-output = sum_i weights_i * v_i
-```
+A **dot product** multiplies matching entries and adds them. For `q = [1, 0]` and `k = [1, 0]`, the dot is `1 * 1 + 0 * 0 = 1`. A larger dot means the key aligns more with the query.
 
-`d_k` is the key width. Dividing by `sqrt(d_k)` keeps the scores from growing with width and saturating the softmax. If two scores are equal, the two weights are equal, and the output is the average of the two values.
+Raw dots grow as the key width `d_k` grows. Attention divides each dot by `sqrt(d_k)`. If `d_k = 4`, the divisor is `2`. Without that scale, large scores **saturate** softmax: one weight goes near 1 and the others near 0.
 
-Work a fully numeric case. Let `q = [1, 0]`, `k1 = [1, 0]`, `k2 = [0, 1]`, `d_k = 2`. The dots are `1` and `0`. The scores are `1/sqrt(2)` and `0`, about `0.707` and `0`. Softmax of those two scores puts more weight on the first key. You do not need the exact weights for every check; some checks ask only for a score, a weight in an equal-score case, or an output coordinate.
+Softmax turns the scaled scores into weights that sum to 1. The output is the weighted sum of the values. If two weights are equal, each is `0.5`.
 
-Causal attention adds a mask: position `t` may read positions `0 .. t` and must not read the future. A mask is usually a large negative added to forbidden scores before softmax, so their weights become essentially zero. Forgetting the mask lets a training model copy the answer from the next token. The training loss then looks excellent and the served model, which cannot see the future, fails.
+With values `[2, 0]` and `[0, 4]`, the first output coordinate is `0.5 * 2 + 0.5 * 0 = 1`.
 
-## Multi-head attention, briefly
+The common mistake is to skip the square-root scale, or to treat the attention weights as token IDs. The weights mix values. They are not the next token.
 
-Multi-head attention runs several smaller attentions in parallel, concatenates their outputs, and multiplies by an output projection. The split is a reshape, not a new kind of mathematics. Parameter count for the four projections of a width-`d` block is `4 * d * d` if each projection is square and biases are omitted.
+The first picture keeps the query and the first key at `[1, 0]`. Move the second key alignment from 0 to 1. After the scale, the larger score gets more weight. Equal scores give equal weights.
 
-The numeric family asks for a dot product, a scaled score, an equal-weight mix, or a projection parameter count. The second family asks what a missing scale or a missing causal mask would do.
+The check asks for a dot product, for `sqrt(d_k)`, or for one coordinate of a weighted value mix. Compute the dot first. Divide by the square root only when the question asks for the scaled score.
 
-Source notes, reviewed 19 Dec 2026: the score, scale and softmax-weight definition is from Vaswani et al., *Attention Is All You Need* (2017), section 3.2. The numeric cases are original.
+<!-- visual: attention-scores -->
+
+## The causal mask
+
+**Causal** attention lets position `t` read only positions `0` through `t`. Later positions are the future. During serving, those future tokens do not exist yet.
+
+A **mask** marks forbidden scores before softmax, so those positions get no weight. If training omits the mask, the model can copy the next token from a future position. Training loss can look excellent. Serving then fails, because the future token is not available.
+
+**Multi-head** attention splits the width, runs smaller attentions, concatenates the results, and projects them. A **projection** is a matrix multiply that remixes the vectors. Four square projections of width `d`, with no biases, hold `4 * d * d` weights.
+
+For `d = 8`, one square projection holds `8 * 8 = 64` weights. Four of them hold `4 * 64 = 256` weights. Biases are ignored in that count.
+
+The common mistake is to drop the mask because the training loss improved, or to count only one projection. The mask is part of the training contract for a causal decoder.
+
+The next picture moves the query position. Green cells are allowed keys. Red cells are future positions and must be masked before softmax.
+
+The check asks why a missing mask hurts serving, why scores are divided by `sqrt(d_k)`, or how many weights the four projections hold. Use the causal rule and the `4 * d * d` count.
+
+Sources, reviewed 20 Dec 2026: Vaswani et al., *Attention Is All You Need* (2017), section 3.2. Numeric cases are original.
+
+<!-- visual: causal-mask -->

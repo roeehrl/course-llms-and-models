@@ -1,17 +1,35 @@
 # Tensors are shaped buffers
 
-A **tensor** is a rectangular array of numbers plus a shape that says how to read those numbers. Rank is the number of axes. A scalar has rank 0. A vector of length 8 has shape `[8]`. A batch of 4 sequences, each 16 tokens, each token a 32-wide vector, has shape `[4, 16, 32]`. The element count is the product of the axes: `4 * 16 * 32 = 2048`.
+A **tensor** is a rectangular block of numbers. Its **shape** lists the size of each axis. `[2, 3, 4]` means 2 blocks, each with 3 rows of 4 numbers. **Rank** is the number of axes, so that shape has rank 3.
 
-Storage size is element count times bytes per element. FP32 uses 4 bytes. FP16 and BF16 use 2. A `[2, 3, 4]` FP32 tensor holds `24` values and `96` bytes of payload. Headers, alignment and allocator overhead sit outside that payload. Do not mix them.
+The element count is the product of the axis sizes, because every cell holds one number. For `[2, 3, 4]`, the count is `2 * 3 * 4 = 24`. Shape `[4, 16, 32]` holds `4 * 16 * 32` numbers.
 
-**Row-major** layout stores the last axis fastest. For a matrix of shape `[rows, cols]`, the index of entry `(r, c)` is `r * cols + c`. Entry `(1, 2)` of a width-4 matrix sits at index `6`. A view can change the shape without copying the buffer. A transpose that only swaps the reported shape, and leaves the numbers in the old order, is a bug even when every index is still in bounds.
+Those numbers occupy **payload** bytes: element count times bytes per value. **FP32** stores each value in 4 bytes. **FP16** and **BF16** store each value in 2 bytes. File headers sit outside the payload.
 
-## Matrix multiply and reductions
+A common mistake is to quote a file size as if every byte were a tensor value. For 24 FP32 values the payload is `24 * 4 = 96` bytes. A header can make the file larger. Say which bytes you counted.
 
-If `A` has shape `[m, k]` and `B` has shape `[k, n]`, then `A @ B` has shape `[m, n]`. The shared axis `k` must match. Each output entry is a dot product of one row of `A` with one column of `B`. A reduction such as `sum` or `mean` drops the axes you name. Mean over the batch axis of a `[batch, features]` tensor leaves `[features]`. Mean over every axis leaves a scalar.
+The first picture lets you change rows and columns of a matrix. The count updates as rows times columns. Entry `(1, 2)` is highlighted when that cell exists, so you can see shape as a grid.
 
-Floating-point addition is not associative. Two mathematically equal formulas can disagree in the last bits because they added the same values in a different order. A result can be finite and still wrong. Check a known small case by hand before you trust a large kernel.
+The check asks for an element count, a payload size, or a flat index. Multiply the axis sizes first. Then multiply by the bytes per value if the question asks for payload. A flat index uses the width of the matrix, not the element count.
 
-The numeric checks ask for an element count, a payload size, a matmul shape product, or a row-major index. The second family asks which layout or shape fact makes a proposed shortcut invalid.
+<!-- visual: tensor-shape -->
 
-Source notes, reviewed 19 Dec 2026: dense tensor storage and matrix-product shapes follow the linear-algebra chapters of Goodfellow, Bengio and Courville (2016). Mixed-precision width follows Micikevicius et al., *Mixed Precision Training* (2018). The worked indices are original.
+## Layout and matrix multiply
+
+**Row-major** storage writes a matrix row by row, walking the last axis first. The flat index of entry `(row, column)` is `row * width + column`. In a matrix of width 4, entry `(1, 2)` sits at `1 * 4 + 2 = 6`.
+
+`A @ B` is **matrix multiply**. It is legal only when `A`'s last axis equals `B`'s first axis. If `A` is `[3, 5]` and `B` is `[4, 2]`, the inner sizes 5 and 4 do not match, so the product is refused.
+
+A **transpose** swaps rows and columns. It must change which stored number each index reads. A **view** that only reprints a new shape, and leaves the numbers in the old order, is a bug.
+
+Every index can still be in bounds while the logical rows are wrong. Bounds checks do not prove the layout.
+
+Floating-point addition is not associative: the order of a sum can change the last bits. Two finite results can disagree with each other. **NaN** means "not a number". A finite result is not automatically correct. Finiteness alone is not a correctness proof.
+
+The common mistake is to trust a printed shape. The next picture keeps matrix `A` at 3 by 4 and lets you change the first axis of `B`. The product appears only when that axis is 4.
+
+The check asks whether a transpose view is valid, whether two shapes can be multiplied, or what two disagreeing finite sums imply. Read the stored order, the inner axes, and the add order.
+
+Sources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); mixed-precision widths from Micikevicius et al. (2018). Worked indices are original.
+
+<!-- visual: matmul-layout -->

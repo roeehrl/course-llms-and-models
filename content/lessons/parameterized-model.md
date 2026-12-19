@@ -1,23 +1,33 @@
 # A model is a parameterized program
 
-A trained model is not a database of answers. It is a program whose behaviour is fixed by **parameters**: numbers the program reads and never invents on its own. Inputs come from outside. Parameters stay in memory. **Activations** are the intermediate values the program computes on the way to a prediction. During ordinary inference the parameters do not change. Training is the separate process that changes them.
+A trained model is a program. Its answers are fixed by **parameters**: stored numbers the program reads and does not invent. In the smallest useful model those numbers are a weight `w` and a bias `b`.
 
-Start with the smallest useful program. One input `x`, one weight `w`, one bias `b`:
+**Inference** means running that program on an input and returning a prediction. The values computed on the way are **activations**. The prediction is one activation. The input comes from outside. The parameters stay in memory.
 
-```text
-prediction = w * x + b
-```
+The linear rule is `prediction = w * x + b`. With `w = 2`, `x = 3` and `b = 1`, the prediction is `2 * 3 + 1 = 7`. That arithmetic is inference. Nothing about `w` or `b` moved.
 
-With `w = 1.5`, `x = 4` and `b = -1`, the prediction is `1.5 * 4 - 1 = 5`. That arithmetic is inference. Nothing about `w` or `b` moved. If the target is `y = 7`, the residual is `5 - 7 = -2`. A common scalar loss is half the squared residual, `L = (prediction - y)^2 / 2`. Here `L = 2`. The loss is a number the training loop will later try to reduce. Computing it is not yet an update.
+A common mistake is to treat any saved output as learning. A request log can grow during inference. The parameters can stay exactly where they were. Learning would require a later write to those parameters.
 
-Keep a state ledger. After inference you still have the same `w` and `b`. The prediction, residual and loss are new activations. A request log can grow. A cache can grow. Neither of those events is learning. Learning requires a target-dependent objective and an actual change to trainable parameters.
+The first picture shows this rule. The blue box is the input `x`. The gold boxes are the parameters `w` and `b`. The green box is the prediction. Move the sliders and watch the green number change.
 
-## What does and does not count as training
+The check then asks for a prediction from new numbers, using the same rule. Substitute the given `w`, `x` and `b`. It also asks what a serving trace proves when the weights were not written. Inference ran. The parameters did not change.
 
-Training adds three later steps: compute how the loss would change if each parameter changed, use that sensitivity to choose new parameter values, then write the new values back. Fine-tuning is training that starts from parameters someone already learned. It is not a different kind of mathematics.
+<!-- visual: affine-forward -->
 
-A serving trace such as `request_received`, `tokens_created`, `forward_done`, `response_saved` supports execution and a saved output. It does not support a weight update. Adding `gradient_ready` supports gradient computation. It still does not support an optimizer step. Ask which stored numbers changed, and why.
+## What an update actually writes
 
-The checks for this episode ask you to compute a prediction or a loss on new numbers, and to say which state actually changed. Recognition of the word “training” is not enough: you have to produce the number or the distinction yourself.
+**Loss** is a number that scores how wrong a prediction is. The **target** `y` is the number the model should have produced. The **residual** is prediction minus target. This course uses `L = (prediction - y)^2 / 2`.
 
-Source notes, reviewed 19 Dec 2026: the split between a parameterized predictor and a learning rule is the classical supervised-learning setup in Goodfellow, Bengio and Courville, *Deep Learning* (2016). The four-step ledger used here is original teaching, not a quotation from that book.
+Take prediction `5` and target `7`. The residual is `5 - 7 = -2`. The squared residual is `4`. The loss is `4 / 2 = 2`. A larger miss gives a larger loss. Computing the loss does not change `w` or `b`.
+
+A **gradient** says how the loss would change if one parameter moved a little. It is a direction signal, not the new parameter. Training then **writes** new parameter values. **Fine-tuning** is that same write, started from parameters someone already learned.
+
+The common mistake is to stop at `gradient_ready`. A job can compute the gradient and exit before any optimizer write. The sensitivities were computed. The parameters were not written. A saved response is the same kind of non-write.
+
+The next picture steps through receive, forward, loss, gradient, and update. Only the update writes the gold parameter boxes. Earlier steps can store a loss or a gradient and still show the old `w` and `b`.
+
+The check asks you to compute a loss from a prediction and a target, and to say what changed when a job exits after the gradient and before the write. Use the residual, then the squared residual divided by 2.
+
+Sources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville, *Deep Learning* (2016). The state ledger is original teaching.
+
+<!-- visual: state-ledger -->

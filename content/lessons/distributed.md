@@ -1,19 +1,39 @@
 # Distributed training, only the parts you must not mix up
 
-A single device often cannot hold a large training step. Three different splits get confused constantly.
+**Data parallel** training copies the full model onto each **rank**. A rank is one worker in the group. Each rank reads a **shard**, a slice of the global batch, and computes gradients on that slice.
 
-**Data parallel** copies the model to each rank. Each rank reads a different shard of the batch, computes local gradients, then the ranks **all-reduce** those gradients so every copy applies the same update. If the global batch is 32 and there are 4 ranks, each rank sees 8 examples, provided the split is even. The averaged gradient is the mean of the local gradients. If you forget to divide by the rank count after a sum, the effective learning rate jumps by that factor.
+The ranks then **all-reduce** the gradients: they sum the gradients and share the result, so every copy applies the same update. The shared update should use the mean gradient. If the sum is left undivided, the step is scaled by the rank count.
 
-**Tensor parallel** splits one large matrix multiply across ranks. Each rank holds a slice of the weights and must communicate activations or partial results inside the layer. Megatron-LM (Shoeybi et al., 2019) is the usual reference for splitting transformer matrix multiplies this way.
+If the global batch is `32` and there are `4` ranks, each rank sees `32 / 4 = 8` examples when the split is even. **Gradient accumulation** would gather several small batches before one update. The check here assumes no accumulation.
 
-**Pipeline parallel** puts different layers on different ranks. A micro-batch moves forward through the stages and backward in reverse. Bubbles appear when a stage waits. Pipeline parallel is not the same as data parallel: the ranks do not hold the same layers.
+A step with batch `8` and sequence length `16` holds `8 * 16 = 128` tokens. Tokens, not just examples, set how much sequence work that step does.
 
-ZeRO (Rajbhandari et al., 2020) shards optimizer state, gradients or parameters across data-parallel ranks to cut memory. It is a memory plan on top of data parallel, not a fourth kind of model split.
+The common mistake is to forget the divide after the sum. Across 4 ranks, a forgotten divide makes the effective step about 4 times larger than the mean-gradient step.
 
-## What the numbers have to satisfy
+All-reduce shares the summed gradients. The code still has to average them, unless the training rule explicitly wants the sum.
 
-Global batch equals per-rank batch times data-parallel ranks, times gradient-accumulation steps if you accumulate. Tokens per step equal global batch times sequence length, for fixed-length batches. Parameter memory is not the whole training footprint: activations, gradients and optimizer state usually dominate. FP32 Adam stores a parameter, a gradient, and two moment buffers: about 16 bytes per parameter before activations.
+The first picture keeps the global batch at 32. Change the rank count among 1, 2, 4 and 8. Each rank sees 32 divided by the rank count.
 
-The numeric family asks for a per-rank batch, a token count, or a bytes-per-parameter footprint. The second family asks which parallel plan a described communication pattern actually is.
+The check asks for examples per rank, tokens in a step, or the effect of a forgotten divide. Divide the global batch by the rank count. Multiply batch by sequence length for the token count.
 
-Source notes, reviewed 19 Dec 2026: tensor parallel from Shoeybi et al. (2019); ZeRO from Rajbhandari et al. (2020); mixed-precision widths from Micikevicius et al. (2018). The accounting examples are original.
+<!-- visual: data-parallel-split -->
+
+## Three splits, plus a memory plan
+
+**Tensor parallel** splits one matrix multiply across ranks. Those ranks share one layer's arithmetic. No rank holds the whole matrix multiply by itself.
+
+**Pipeline parallel** puts different layers on different ranks. A **micro-batch** is a small slice of the batch that moves through those stages. The ranks do not hold the same layers. That is the plan to name when a micro-batch moves through stages.
+
+**ZeRO** shards optimizer state, gradients, or parameters on top of data parallel. It is a memory plan. It is not a fourth way to split the model math. Data parallel still copies the training step across ranks.
+
+**Adam** in FP32 stores a parameter, a gradient, and two moment buffers. That is 4 values. FP32 uses 4 bytes per value, so the store is `4 * 4 = 16` bytes per parameter, before activations. Activations are extra memory on top of that count.
+
+The common mistake is to call every multi-rank job "data parallel", or to count ZeRO as a model split. Name what is copied, what is split, and what is only sharded to save memory.
+
+The next picture lets you choose data parallel, tensor parallel, pipeline parallel, or ZeRO. Read the communication pattern before you name the plan.
+
+The check asks which plan matches a description, or how many Adam bytes one parameter needs. Full copies plus gradient all-reduce is data parallel. Different layers on different ranks is pipeline parallel.
+
+Sources, reviewed 20 Dec 2026: Shoeybi et al. (2019); Rajbhandari et al. (2020); Micikevicius et al. (2018). Accounting examples are original.
+
+<!-- visual: parallel-kinds -->

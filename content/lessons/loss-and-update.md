@@ -1,25 +1,35 @@
 # Loss, softmax and one update
 
-A language model emits a vector of **logits**, one score per vocabulary item. Softmax turns those scores into a probability distribution. For logits `z_i`,
+A language model first emits **logits**: raw scores, one per class, before they become probabilities. A larger logit means the model currently prefers that class. Logits can be negative. They do not have to sum to 1.
 
-```text
-p_i = exp(z_i) / sum_j exp(z_j)
-```
+**Softmax** turns logits into probabilities. It exponentiates each score, then divides by the sum of those exponentials. The results are positive and sum to 1. If two logits are equal, each class gets probability `0.5`.
 
-If every logit is equal, every probability is equal. Two equal logits give `[0.5, 0.5]`. The **negative log-likelihood** of the correct class `c` is `-ln(p_c)`. If the model assigned probability `0.5` to the true class, the loss is `ln(2)`, about `0.693`. If it assigned `0.25`, the loss is `ln(4)`, about `1.386`. Lower probability on the true class means higher loss. Softmax is shift-invariant: adding the same constant to every logit leaves the probabilities unchanged. Subtracting the maximum logit before `exp` is a numerical habit, not a change of the model.
+Softmax is shift-invariant. Adding `3` to every logit leaves the probabilities unchanged. Subtracting the largest logit before the exponential is a numerical habit, not a change of answer.
 
-Mean loss over a batch is the average of the per-example losses. Training usually minimizes that mean. A lower training loss is evidence that the optimized number moved. It is not yet evidence that the model is better on unseen data.
+The loss for the true class is `-ln(p)`, where `p` is the probability of that class and `ln` is the natural log. If `p = 0.5`, then `-ln(0.5)` is about `0.693`. If `p` falls to `0.25`, the loss rises to about `1.386`.
 
-## Gradient descent on one weight
+The common mistake is to treat the largest logit as already a probability, or to think a constant added to every logit changes the ranking. Softmax cares about gaps between logits, not about their absolute level.
 
-The gradient `dL/dw` says how the loss would change for a tiny increase in `w`. Gradient descent with learning rate `eta` writes
+The first picture keeps the first logit at 0 and lets you move the second logit. The bars and the plot show the two probabilities. A larger gap puts more mass on the larger logit. The two bars still sum to 1.
 
-```text
-w_new = w - eta * dL/dw
-```
+The check asks for an equal-logit probability, a `-ln(p)` value, or what a constant shift does to softmax. Equal scores split the mass evenly. A lower true-class probability raises the loss.
 
-If `w = 2`, `dL/dw = -6` and `eta = 0.1`, then `w_new = 2 - 0.1 * (-6) = 2.6`. The gradient is a direction signal. The update is a separate write. A learning rate that is too large can overshoot and raise the loss. A learning rate that is too small crawls.
+<!-- visual: softmax-gap -->
 
-The first check family asks you to compute a probability, a loss, or an updated weight. The second family asks what the computed number does and does not prove.
+## One gradient-descent write
 
-Source notes, reviewed 19 Dec 2026: softmax and cross-entropy follow Goodfellow, Bengio and Courville (2016), chapters 4 and 6. The scalar update follows the gradient-descent rule taught there. Numeric examples are original and independently checked.
+The **gradient** `dL/dw` says how the loss `L` would change if the weight `w` moved a little. A negative gradient means a small increase in `w` would lower the loss. The gradient is not itself the new weight.
+
+**Gradient descent** writes `w_new = w - eta * dL/dw`. The positive number `eta` is the **learning rate**. It sets how far the write moves. A larger rate moves farther. A zero rate leaves `w` unchanged.
+
+Work the rule with `w = 2`, `dL/dw = -6` and `eta = 0.1`. Then `w_new = 2 - 0.1 * (-6) = 2.6`. Subtracting a negative number increases `w`. If the gradient had been positive, the same rule would decrease `w`.
+
+An **epoch** is one pass through the training examples. Training loss can fall for three epochs. That fact says the optimized training number decreased. It does not prove the model is better on unseen data, or ready to serve.
+
+The common mistake is to treat the gradient as the update, or to read a falling training loss as a serving result. The next picture starts from weight 2 and gradient -6. Move the learning rate and watch the new weight.
+
+The check asks what a falling training loss proves, which way `w` moves when the gradient is negative, or for the numeric `w_new`. Apply the subtraction rule. Do not replace `w` by the learning rate.
+
+Sources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016), chapters 4 and 6. Numeric examples are original.
+
+<!-- visual: sgd-step -->

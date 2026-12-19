@@ -1,15 +1,37 @@
 # Tokens, IDs and next-token loss
 
-Text reaches a language model as **token IDs**, not as characters the matrix multiply can read directly. A tokenizer maps a string to a sequence of integers in `0 .. vocab_size-1`. The model looks up an embedding row for each ID, runs the network, and produces logits for the next ID. Decoding maps a chosen ID back to text. Generation samples or argmaxes those logits. None of that, by itself, updates a parameter.
+Text reaches the model as **token IDs**: integers that name pieces of text. The **vocabulary** is the fixed list of those pieces. Its size is `V`. A **tokenizer** is the program that turns text into IDs and back.
 
-If the vocabulary has `V` entries, the last linear layer maps a hidden vector of width `d` to `V` logits. That layer alone has `d * V` weights, plus `V` biases if the implementation keeps them. A batch of `B` sequences of length `T` produces `B * T * V` logits. Next-token training usually ignores the last position’s missing target, or it shifts the sequence by one so position `t` predicts token `t+1`.
+The model looks up an **embedding** row for each ID. An embedding is a vector of numbers stored for that token. The network then emits **logits**, one score per vocabulary entry, at each position.
 
-Mean next-token loss is the average negative log-likelihood of the true next IDs. Perplexity is `exp(mean_nll)` when the logarithm is natural. A mean NLL of `ln(2)` is perplexity `2`: the model is as uncertain as a fair two-way choice, on average, under that loss. Perplexity is not accuracy. A model can have modest perplexity and still pick the wrong token often.
+If every position emits a full vector, a batch of `B` sequences of length `T` produces `B * T * V` logits. With `B = 2`, `T = 4` and `V = 10`, that count is `2 * 4 * 10 = 80`.
 
-## Generation is not learning
+**Next-token training** shifts the sequence by one. Position `t` predicts token `t + 1`. A sequence of `n` tokens gives `n - 1` targets. Five tokens give four targets. The last token has no later target inside that sequence.
 
-A decode loop that appends the chosen token and runs again changes the **context**, which is request state. The weights stay fixed unless a training job is also running. Temperature rescales logits before softmax. Temperature `1` leaves them unchanged. Higher temperature flattens the distribution. Greedy decoding always picks the current maximum logit. Sampling can pick another token. Neither rule trains the model.
+The common mistake is to count one target per token, or to treat the lookup and the logit path as a weight update. Looking up an embedding and emitting logits is inference. No parameter has been written.
 
-The numeric family asks for a logit count, a shifted-pair count, or a perplexity computed from a given mean NLL. The second family asks which state a described decode step changed.
+The first picture lets you set the sequence length. Each box is a token. The picture counts training pairs. It does not append generated tokens.
 
-Source notes, reviewed 19 Dec 2026: next-token factorization and perplexity follow Goodfellow, Bengio and Courville (2016). Transformer token interfaces follow Vaswani et al. (2017). The counts in the checks are original.
+The check asks for a logit count, a target count, or a perplexity. Multiply `B`, `T` and `V` for the logits. Subtract one from the sequence length for the targets.
+
+<!-- visual: token-shift -->
+
+## Generation changes context, not weights
+
+**Generation** chooses a token, appends it, and runs the model again. The **context** is the tokens the model can see for this request. Appending a token changes that context. It does not write the weights.
+
+**Temperature** divides the logits before softmax. Above `1`, the distribution flattens, so sampling can pick a less likely token. **Greedy** decoding always takes the current maximum logit. Neither rule trains the model.
+
+**Negative log likelihood**, or NLL, is the next-token loss `-ln(p)` averaged over the targets. **Perplexity** is `exp(mean_nll)` when that mean uses the natural log. If mean NLL is `ln(2)`, perplexity is `exp(ln(2)) = 2`.
+
+A perplexity of `2` means the average target probability was `1/2`. Perplexity is not accuracy. Accuracy would count exact matches. Perplexity scores how much probability the model gave the true next tokens.
+
+The common mistake is to say the weights moved because a new token appeared, or because temperature changed the samples. The gold weights can stay fixed while the bars flatten.
+
+The next picture raises the temperature. The bars flatten. The weight boxes stay fixed. Greedy decode would still pick the current maximum.
+
+The check asks which state changed during decode, what temperature above 1 does, what greedy decoding proves about the weights, or for a perplexity value. Generation changes context. It is not a training write.
+
+Sources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); Vaswani et al. (2017). The counts in the checks are original.
+
+<!-- visual: decode-not-train -->

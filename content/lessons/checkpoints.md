@@ -1,22 +1,37 @@
 # Checkpoints, failure and recovery
 
-A **checkpoint** is a saved snapshot of training state: usually parameters, optimizer state, step number, and enough random-generator or data-loader state to resume without silently skipping or repeating a batch. Saving only the weights is enough for inference. It is not always enough to resume training, because Adam’s moments and the data cursor also affect the next update.
+A **checkpoint** is a saved training snapshot. The **weights** are the parameters used to make predictions. Weights are enough to serve. Serving does not need the training machinery.
 
-This lab gives you a run log. `data["checkpoints"]` is a list of objects with `step`, `train_loss`, `val_loss` and `weights`. Some rows are unusable: a missing weight list, a null or non-finite loss, or a step that went backwards. `solve` must ignore unusable rows and return:
+Resuming training usually also needs **optimizer state**. For **Adam**, that state includes moment buffers that remember recent gradients. A **data cursor** says which examples come next. Without those, a resumed run is not the same run.
 
-- `best_step`: the usable step with the lowest validation loss; if two share that loss, the earlier step
-- `best_val_loss`: that validation loss
-- `weights`: those weights
-- `usable`: how many rows were usable
+This lab scans checkpoint rows. A row is **unusable** if weights are missing, a train or validation loss is null, a loss is non-finite, or the step went backwards.
 
-That is the recovery rule this course uses. It is a policy, not a law of nature. A production system might also require a matching data version and optimizer state. The point is to make the rule explicit, apply it, and refuse a checkpoint that cannot be loaded.
+**Non-finite** means a value such as **NaN**, which is not an ordinary number. **Null** means the loss was not recorded.
 
-## Break and recover
+Among usable rows, the lowest validation loss wins. If step 1 has validation loss `1.4` and step 2 has `1.1`, step 2 wins. If two usable rows tie, keep the earlier step. A later step number is not evidence that the file can be loaded.
 
-A run can fail after a good checkpoint: a NaN loss, a diverging learning rate, a full disk, a killed worker. Recovery means loading a known good snapshot and continuing, not hoping the last file on disk is good. If the last file is the diverged state, restoring it repeats the failure.
+The common mistake is to resume from the newest file. If the latest validation loss is NaN and an earlier checkpoint is finite, refuse the NaN row and restore the usable earlier snapshot.
 
-Distinguish the evidence states. A metric was **computed**. A checkpoint was **submitted** to storage. Storage **accepted** it if the write completed. A later job **credited** that checkpoint as the resume point. None of those words means a person was paid, and none of them means the model is fit to serve.
+The first picture steps through four saved rows. One row is missing a validation loss and is unusable. Among the usable rows, the lowest validation loss is the earlier good step.
 
-The second family asks which recovery action is justified by a given log.
+The lab check returns `best_step`, `best_val_loss`, `weights`, and the usable count. The review check asks what recovery should do with a NaN latest file, or what resume needs beyond the weights.
 
-Source notes, reviewed 19 Dec 2026: checkpoint and resume practice is production ML engineering; the readiness rubric in Breck et al. (2017) treats monitoring and rollback as first-class. The lab rule is original.
+<!-- visual: checkpoint-scan -->
+
+## Keep the evidence words separate
+
+A metric was **computed** when a job produced the number. A file was **submitted** when someone offered it to storage. Storage **accepted** the bytes if the write completed. A later job **credited** that snapshot when it chose the snapshot as the resume point.
+
+Each word supports only its own event. If storage accepted an upload, the bytes were stored. That does not prove the checkpoint is the credited resume point. It does not prove the model is fit to serve. It does not prove anyone was paid.
+
+Suppose step 4 was submitted and storage accepted it, but the credited resume point is still step 2. Recovery should restore step 2. The accepted upload is a storage fact, not a selection fact.
+
+The common mistake is to read "accepted" as "deployed" or "best". Restore a known good snapshot whose validation loss is finite. Do not serve a checkpoint only because the write completed.
+
+The next picture steps through the four evidence words. Read what each word supports before treating a log line as a resume, a deploy, or a payment.
+
+The check asks what an accepted upload proves, or what Adam resume needs besides weights. Accepted means the bytes were stored. Resume usually also needs optimizer state and a data cursor.
+
+Sources, reviewed 20 Dec 2026: Breck et al. (2017). The lab recovery rule is original.
+
+<!-- visual: evidence-states -->
