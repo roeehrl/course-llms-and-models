@@ -4,11 +4,14 @@ Private course module for Course Core. Authoring uses the published Course SDK.
 The learner app, enrollment, grading and sandbox belong to Core. Do not copy this
 content into the public Core or SDK repositories.
 
-This release keeps the 12-episode training and MLOps path. Each episode is short
-reading, then an interactive declarative scene, then another short reading and a
-second scene. The check opens after that last visual. Scenes use Core's SVG
-player: diagrams, sliders, equations, plots, panes and colour. Three labs ask the
-learner to train a line, run a tiny decoder step, and recover a broken run.
+This release keeps the 12-episode training and MLOps path. Each episode is a short
+explanation, then an interactive declarative scene, then another short explanation
+and a second scene. Each reading part defines its terms, says why they matter, and
+points at the picture. The check opens after that last visual. Scenes use Core's
+SVG player: diagrams, sliders, equations, plots, panes and colour. A scene whose
+picture changes only from its controls uses a zero-length timeline, so Play stays
+disabled. Three labs ask the learner to train a line, run a tiny decoder step,
+and recover a broken run.
 
 ```sh
 npm ci --ignore-scripts
@@ -20,7 +23,7 @@ npm run build
 
 `npm run build` writes `content/course.json` and, under `dist/`:
 
-- `llms-and-models-0.2.1.course.tgz` and its `.sha256` — Course Core install package
+- `llms-and-models-0.2.2.course.tgz` and its `.sha256` — Course Core install package
 - compiled manifest, learner projection and compiled wrapper
 
 ## Install into Core
@@ -32,7 +35,7 @@ course-supplied fixture file `llms-crash-code.json`.
 
 1. Start or open the target Core host. This repository does not start Core.
 2. In administration, use **Install a new version** and upload
-   `dist/llms-and-models-0.2.1.course.tgz`, or import `content/course.json` through
+   `dist/llms-and-models-0.2.2.course.tgz`, or import `content/course.json` through
    `POST /api/workspaces/:workspaceId/releases`.
 3. If the package brings hidden cases, set `COURSE_SUPPLIED_CODE_FIXTURES=on` and
    approve `llms-crash-code.json`. Alternatively configure the same file on the

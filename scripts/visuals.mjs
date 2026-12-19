@@ -68,9 +68,12 @@ function experience({ id, title, description, fields, nodes, cues, panes, height
       breakpoint: 700,
     },
     timeline: {
-      durationMs: Math.max(1000, (cues.length - 1) * 900),
+      // These scenes change from sliders and step controls, not from time.
+      // durationMs 0 disables the player Play control. A positive duration with
+      // empty tracks showed Play and advanced a clock while the picture stayed still.
+      durationMs: 0,
       tracks: [],
-      cues: cues.map((cue, index) => ({ atMs: index * 900, text: cue })),
+      cues: cues.map((cue) => ({ atMs: 0, text: cue })),
     },
     accessibility: {
       text: description,

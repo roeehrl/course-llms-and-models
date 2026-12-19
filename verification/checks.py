@@ -73,7 +73,9 @@ for episode in episodes:
         if block["type"] != "text":
             continue
         words = block["markdown"].split()
-        assert 20 <= len(words) <= 90, (episode["id"], block["id"], len(words))
+        assert 100 <= len(words) <= 170, (episode["id"], block["id"], len(words))
+        for paragraph in block["markdown"].split("\n\n"):
+            assert len(paragraph.split()) <= 48, (episode["id"], block["id"], len(paragraph.split()))
     gate = next(gate for gate in course["gates"] if gate["id"] == episode["gateId"])
     families = {by_id[item_id]["familyId"] for item_id in gate["assessmentIds"]}
     assert len(families) >= 2

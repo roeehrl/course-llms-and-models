@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "llms-and-models",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "title": "LLMs and models: a crash course",
   "summary": "A short visual engineer path from tensors and one training step through transformers, evaluation, checkpoints, distributed training, serving and the MLOps loop. Practicals train, break and recover a small model in standard-library Python. Finishing is practice, not a certificate.",
   "locale": "en",
@@ -132,7 +132,7 @@
             {
               "id": "parameterized-model-text-1",
               "type": "text",
-              "markdown": "# A model is a parameterized program\n\nA trained model is a program. Its behaviour is fixed by **parameters**: numbers the program reads and does not invent.\n\nInputs come from outside. **Activations** are the values computed on the way to a prediction. Ordinary inference leaves the parameters unchanged.",
+              "markdown": "# A model is a parameterized program\n\nA trained model is a program whose behaviour comes from **parameters**. Parameters are stored numbers, such as a weight `w` and a bias `b`. The program reads them. It does not invent them while it answers a request.\n\n**Inference** means running that program to get a prediction. The values computed on the way to the prediction are **activations**. Ordinary inference leaves the parameters unchanged, so the next request uses the same numbers.\n\nThe first picture is one linear prediction, `prediction = w * x + b`. Move the sliders. The green box is the activation. Moving a slider is inference arithmetic. It does not train the model.",
               "sourceRefs": [
                 "goodfellow-2016"
               ]
@@ -145,7 +145,7 @@
             {
               "id": "parameterized-model-text-2",
               "type": "text",
-              "markdown": "## What an update actually writes\n\nTraining computes how the loss would change, then **writes** new parameter values. A request log, a cache, or a saved response is not that write.\n\nFine-tuning is the same update rule, started from parameters someone already learned.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville, *Deep Learning* (2016). The state ledger is original teaching.",
+              "markdown": "## What an update actually writes\n\n**Loss** is a number that scores how wrong a prediction is. For one example this course uses `L = (prediction - y)^2 / 2`, where `y` is the target. A larger miss gives a larger loss, which is why training needs the score.\n\nA **gradient** says how that loss would change if a parameter moved a little. The update then **writes** new parameter values. A log, a cache, or a saved response is not that write. Fine-tuning uses the same write, starting from parameters someone already learned.\n\nThe next picture steps through receive, forward, loss, gradient, and update. Only the update writes the gold parameter boxes. Earlier steps can create a loss or a gradient and still leave `w` and `b` unchanged.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville, *Deep Learning* (2016). The state ledger is original teaching.",
               "sourceRefs": [
                 "goodfellow-2016"
               ]
@@ -178,7 +178,7 @@
             {
               "id": "tensors-text-1",
               "type": "text",
-              "markdown": "# Tensors are shaped buffers\n\nA **tensor** is a rectangular array of numbers plus a **shape**. Rank is the number of axes. The element count is the product of those axes.\n\nPayload bytes equal element count times bytes per value. FP32 uses 4 bytes. FP16 and BF16 use 2. Headers sit outside that payload.",
+              "markdown": "# Tensors are shaped buffers\n\nA **tensor** is a rectangular block of numbers. Its **shape** lists the size of each axis, such as `[4, 16, 32]`. **Rank** is how many axes the shape has. The element count is the product of those sizes, because every cell holds one number.\n\nThose numbers occupy **payload** bytes: element count times bytes per value. FP32 stores each value in 4 bytes. FP16 and BF16 store each value in 2 bytes. File headers sit outside that payload, so a size check should say which bytes it counted.\n\nThe first picture lets you change rows and columns. The count updates as rows times columns. Entry `(1, 2)` is highlighted when that cell exists, so shape is something you can point at, not only a printed list.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "micikevicius-2018"
@@ -192,7 +192,7 @@
             {
               "id": "tensors-text-2",
               "type": "text",
-              "markdown": "## Layout and matrix multiply\n\n**Row-major** storage walks the last axis first. For width 4, entry `(1, 2)` sits at index `6`.\n\n`A @ B` needs `A`’s last axis to match `B`’s first. A view that only reprints a new shape, and leaves the numbers in the old order, is a bug.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); mixed-precision widths from Micikevicius et al. (2018). Worked indices are original.",
+              "markdown": "## Layout and matrix multiply\n\n**Row-major** storage writes a matrix row by row, walking the last axis first. In a matrix of width 4, entry `(1, 2)` sits at flat index `1 * 4 + 2 = 6`. The shape tells you how to read that line of numbers.\n\n`A @ B` is matrix multiply. It is legal only when `A`'s last axis equals `B`'s first axis. A **transpose** must change which stored number each index reads. A view that only reprints a new shape is a bug.\n\nFloating-point sums can change in the last bits when the add order changes. A finite result can still disagree with a reference. Finiteness alone is not a correctness proof.\n\nThe next picture keeps `A` at 3 by 4 and lets you change the first axis of `B`. The product is refused when that axis is not 4.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); mixed-precision widths from Micikevicius et al. (2018). Worked indices are original.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "micikevicius-2018"
@@ -232,7 +232,7 @@
             {
               "id": "loss-and-update-text-1",
               "type": "text",
-              "markdown": "# Loss, softmax and one update\n\nA language model emits **logits**. Softmax turns those scores into probabilities that sum to 1. Equal logits give equal probabilities.\n\nThe loss of the true class is `-ln(p)`. Lower probability on the true class means higher loss. Adding the same constant to every logit leaves softmax unchanged.",
+              "markdown": "# Loss, softmax and one update\n\nA language model first emits **logits**: raw scores, one per class, before they become probabilities. **Softmax** turns those scores into probabilities that are positive and sum to 1. Equal logits give equal probabilities. Adding the same constant to every logit leaves softmax unchanged.\n\nThe training loss for the true class is `-ln(p)`, where `p` is the probability softmax gave that class and `ln` is the natural log. Lower probability on the true class means higher loss. The loss is the score the update will try to reduce.\n\nThe first picture keeps the first logit at 0 and lets you move the second logit. The bars and the plot show the two softmax probabilities. A larger gap puts more mass on the larger logit, and the two probabilities still sum to 1.",
               "sourceRefs": [
                 "goodfellow-2016"
               ]
@@ -245,7 +245,7 @@
             {
               "id": "loss-and-update-text-2",
               "type": "text",
-              "markdown": "## One gradient-descent write\n\nThe gradient is a direction signal. Gradient descent then writes `w_new = w - eta * dL/dw`.\n\nA lower training loss says the optimized number moved. It does not yet say the model is better on unseen data.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016), chapters 4 and 6. Numeric examples are original.",
+              "markdown": "## One gradient-descent write\n\nThe **gradient** `dL/dw` is a direction signal. It says how the loss `L` would change if the weight `w` moved a little. It is not itself the new weight. Computing the gradient is a separate step from writing the parameter.\n\n**Gradient descent** then writes `w_new = w - eta * dL/dw`. The positive number `eta` is the **learning rate**: how far the write moves. If the gradient is negative, subtracting it increases `w`.\n\nA lower training loss says that optimized number moved. It does not yet say the model is better on unseen data.\n\nThe next picture starts from weight 2 and gradient -6. Move the learning rate. The new weight is `2 - eta * (-6)`. A larger rate moves farther, and the gradient itself stays -6.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016), chapters 4 and 6. Numeric examples are original.",
               "sourceRefs": [
                 "goodfellow-2016"
               ]
@@ -278,7 +278,7 @@
             {
               "id": "train-a-line-text-1",
               "type": "text",
-              "markdown": "# Train, break and inspect a line\n\nThis lab trains `prediction = w * x + b` in standard-library Python. `solve(data)` receives `x`, `y`, `w`, `b`, `lr` and `steps`.\n\nEach step uses the **mean** gradient of half the mean squared residual, then writes both `w` and `b`. Return `w`, `b` and the final loss, each `round(value, 4)`.",
+              "markdown": "# Train, break and inspect a line\n\nThis lab trains the line from lesson 1, `prediction = w * x + b`, in standard-library Python. `solve(data)` receives lists `x` and `y`, plus starting `w`, `b`, learning rate `lr`, and the step count. A **target** `y` is the number the line should have predicted.\n\nThe **residual** is prediction minus target. The loss for the batch is the mean of half each squared residual. Each step uses the **mean** gradient of that loss, then writes both `w` and `b`. Return `w`, `b`, and the final loss, each `round(value, 4)`.\n\nThe first picture walks one worked step: `x = [0, 1]`, `y = [1, 3]`, start `w = 0`, `b = 0`, learning rate `0.1`. Step through predictions, residuals, mean gradients, and the write. The code pane highlights the same stage.",
               "sourceRefs": [
                 "baydin-2018",
                 "rumelhart-1986"
@@ -292,7 +292,7 @@
             {
               "id": "train-a-line-text-2",
               "type": "text",
-              "markdown": "## Break one thing and watch\n\nA zero learning rate must leave the start values unchanged. A missing bias update cannot shift the line. A summed gradient, without the divide by `n`, takes a larger step.\n\nThe sandbox has no NumPy, GPU or network. Hidden cases check the update, not a printed trace.\n\nSources, reviewed 20 Dec 2026: Baydin et al. (2018); Rumelhart, Hinton and Williams (1986). The one-feature lab is original.",
+              "markdown": "## Break one thing and watch\n\nA **learning rate** of zero must leave the start values unchanged, because the write multiplies the gradient by zero. The **bias** `b` shifts the line up or down. If the loop never updates `b`, the intercept cannot move, even when `w` changes.\n\nThe mean gradient divides the sum by the number of examples `n`. A summed gradient, without that divide, takes a step about `n` times larger. The loop can still look busy. The returned numbers show the break.\n\nThe sandbox has no NumPy, GPU, or network. Hidden cases check the update, not a printed trace. The next picture lets you choose each broken case and read what that run returns.\n\nSources, reviewed 20 Dec 2026: Baydin et al. (2018); Rumelhart, Hinton and Williams (1986). The one-feature lab is original.",
               "sourceRefs": [
                 "baydin-2018",
                 "rumelhart-1986"
@@ -332,7 +332,7 @@
             {
               "id": "tokens-text-1",
               "type": "text",
-              "markdown": "# Tokens, IDs and next-token loss\n\nText reaches the model as **token IDs**. The model looks up an embedding row, emits logits, and a decode rule picks an ID. That path alone does not update a parameter.\n\nA batch of `B` sequences of length `T` and vocabulary `V` produces `B * T * V` logits if every position emits a full vector. Next-token training shifts by one, so `n` tokens give `n - 1` targets.",
+              "markdown": "# Tokens, IDs and next-token loss\n\nText reaches the model as **token IDs**: integers that name pieces of text in a fixed vocabulary. The model looks up an **embedding** row for each ID, runs the network, and emits logits. A decode rule then picks an ID. That path does not update a parameter.\n\nA batch of `B` sequences of length `T` and vocabulary size `V` produces `B * T * V` logits if every position emits a full vector.\n\n**Next-token training** shifts by one, so position `t` predicts token `t + 1`. A sequence of `n` tokens gives `n - 1` targets.\n\nThe first picture lets you set the sequence length. Each box is a token. The last token has no later target inside that sequence, which is why the target count is one less than the length.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "vaswani-2017"
@@ -346,7 +346,7 @@
             {
               "id": "tokens-text-2",
               "type": "text",
-              "markdown": "## Generation changes context, not weights\n\nAppending a chosen token changes the request context. Temperature rescales logits before softmax. Greedy decoding always takes the current maximum. None of those rules trains the model.\n\nPerplexity is `exp(mean_nll)` for a natural log. It is not accuracy.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); Vaswani et al. (2017). The counts in the checks are original.",
+              "markdown": "## Generation changes context, not weights\n\n**Generation** appends a chosen token and runs the model again. That changes the request context. It does not write the weights. **Temperature** divides the logits before softmax. Above 1, the distribution flattens, so sampling can pick a less likely token.\n\n**Greedy** decoding always takes the current maximum logit. Neither rule trains the model.\n\n**Negative log likelihood**, or NLL, is the next-token loss `-ln(p)` averaged over the targets. **Perplexity** is `exp(mean_nll)` when that mean uses the natural log. It is not accuracy. A perplexity of 2 means the average target probability was `1/2`.\n\nThe next picture raises the temperature. The bars flatten, and the gold weight boxes stay fixed. Greedy decode would still pick the current maximum, and neither choice trains the model.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016); Vaswani et al. (2017). The counts in the checks are original.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "vaswani-2017"
@@ -380,7 +380,7 @@
             {
               "id": "attention-text-1",
               "type": "text",
-              "markdown": "# Scaled dot-product attention\n\nAttention lets one position read a weighted mix of values. Scores are dots divided by `sqrt(d_k)`. Softmax turns scores into weights. The output is the weighted sum of values.\n\nIf two scores are equal, the two weights are equal. Dividing by `sqrt(d_k)` keeps scores from growing with width and saturating softmax.",
+              "markdown": "# Scaled dot-product attention\n\n**Attention** lets one position read a weighted mix of other positions. The **query** is the vector asking the question. Each **key** is a vector that can match that question. The **value** is the content that position contributes if it is read.\n\nA **dot product** multiplies matching entries and adds them. Attention divides each query-key dot by `sqrt(d_k)`, where `d_k` is the key width. That scale keeps scores from growing with width and saturating softmax.\n\nSoftmax then turns the scores into weights that sum to 1. The output is the weighted sum of the values.\n\nThe first picture keeps the query and the first key at `[1, 0]`. Move the second key alignment. After the scale, the larger score gets more weight. If the two scores are equal, the two weights are equal.",
               "sourceRefs": [
                 "vaswani-2017"
               ]
@@ -393,7 +393,7 @@
             {
               "id": "attention-text-2",
               "type": "text",
-              "markdown": "## The causal mask\n\nCausal attention lets position `t` read only `0 .. t`. A missing mask lets training copy the next token. Serving, which cannot see the future, then fails.\n\nMulti-head attention splits width, runs smaller attentions, concatenates, and projects. Four square projections of width `d`, without biases, hold `4 * d * d` weights.\n\nSources, reviewed 20 Dec 2026: Vaswani et al., *Attention Is All You Need* (2017), section 3.2. Numeric cases are original.",
+              "markdown": "## The causal mask\n\n**Causal** attention lets position `t` read only positions `0` through `t`. Later positions are the future. A **mask** marks those future scores so softmax gives them no weight.\n\nTraining that omits the mask can copy the next token from a position serving will not yet have. Serving then fails, even if the training loss looked excellent.\n\n**Multi-head** attention splits the width, runs smaller attentions, concatenates the results, and projects them back. Four square projections of width `d`, with no biases, hold `4 * d * d` weights. For `d = 8`, that count is 256.\n\nThe next picture moves the query position. Green cells are allowed keys. Red cells are future positions and must be masked before softmax.\n\nSources, reviewed 20 Dec 2026: Vaswani et al., *Attention Is All You Need* (2017), section 3.2. Numeric cases are original.",
               "sourceRefs": [
                 "vaswani-2017"
               ]
@@ -426,7 +426,7 @@
             {
               "id": "tiny-decoder-text-1",
               "type": "text",
-              "markdown": "# A tiny next-token model you can run\n\nThis lab is one decoder step. Build a query from the last token, keys and values for every prompt position, run scaled attention, then project to logits.\n\nReturn logits rounded to 4 decimals, and the greedy next ID: the smallest index that attains the maximum. The matrices stay fixed.",
+              "markdown": "# A tiny next-token model you can run\n\nThis lab is one decoder step. It is inference, so the matrices stay fixed. Build a **query** from the last prompt token, and a **key** and **value** for every prompt position.\n\nRun the scaled attention from the previous lesson, then project the mix to one logit per vocabulary ID.\n\nReturn the logits rounded to 4 decimals, and the greedy next ID. **Greedy** means the smallest index that attains the maximum logit. A tie is broken by that smallest index, not by a random choice. No step in this contract writes a weight.\n\nThe first picture steps through prompt tokens, the attention mix, the logits, and the greedy next ID. It is a forward pass. No box writes a weight.",
               "sourceRefs": [
                 "vaswani-2017",
                 "goodfellow-2016"
@@ -440,7 +440,7 @@
             {
               "id": "tiny-decoder-text-2",
               "type": "text",
-              "markdown": "## What a wrong contract looks like\n\nA missing `sqrt(d_k)`, a read past the prompt, or a generate path that edits weights is a different program. Hidden cases fail those.\n\nA later finite-difference check nudges one weight and compares the loss change with the claimed gradient. Disagreement means the backward pass is wrong.\n\nSources, reviewed 20 Dec 2026: Vaswani et al. (2017); finite-difference advice from Goodfellow, Bengio and Courville (2016). The lab interface is original.",
+              "markdown": "## What a wrong contract looks like\n\nScaled attention divides by `sqrt(d_k)`. A missing scale, a read past the prompt, or a generate path that edits weights is a different program. Hidden cases fail those. Temperature rescales logits. It does not multiply the stored weights.\n\nA **gradient** is the claimed change of the loss when one weight moves. A **finite-difference** check nudges that weight and recomputes the loss. If the measured change disagrees with the claimed gradient, the backward pass or the loss is wrong.\n\nThe next picture lets you choose each broken contract. Missing scale, a future read, and a weight write during generate are three different failures, and each one fails a different hidden case.\n\nSources, reviewed 20 Dec 2026: Vaswani et al. (2017); finite-difference advice from Goodfellow, Bengio and Courville (2016). The lab interface is original.",
               "sourceRefs": [
                 "vaswani-2017",
                 "goodfellow-2016"
@@ -480,7 +480,7 @@
             {
               "id": "evaluation-text-1",
               "type": "text",
-              "markdown": "# Evaluation is a different dataset\n\nTraining loss asks how well the model fit examples it was allowed to learn from. Evaluation asks about examples that were not used for updates.\n\nTrain updates parameters. Validation chooses checkpoints and stopping points. Test is opened rarely, after those choices are frozen.",
+              "markdown": "# Evaluation is a different dataset\n\n**Training loss** asks how well the model fit examples it was allowed to learn from. **Evaluation** asks about examples that were not used for updates. A lower training loss can come from memorizing the training rows. It is not yet evidence about new data.\n\nThe **train** split updates parameters. The **validation** split chooses checkpoints and stopping points. The **test** split is opened rarely, after those choices are frozen. Using test scores to pick the checkpoint spends the test answers on selection.\n\nThe first picture moves the epoch. Training loss keeps falling. After epoch 3, validation loss rises. That widening gap is the usual **overfitting** signal: training fit improves while held-out loss gets worse. Keep the checkpoint at the validation minimum, not the last epoch.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "sculley-2015"
@@ -494,7 +494,7 @@
             {
               "id": "evaluation-text-2",
               "type": "text",
-              "markdown": "## Leakage is not the same as shift\n\nLeakage means evaluation information reached training or selection. A duplicated document across the split is leakage.\n\nDistribution shift is different: the split can be clean and later traffic can still differ. Report the count with the rate. `18 / 20` is `0.9`.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016), chapter 5; Sculley et al. (2015). The protocols in the checks are original.",
+              "markdown": "## Leakage is not the same as shift\n\n**Leakage** means evaluation information reached training or selection. The same document in train and validation is leakage, because the model can be scored on text it already saw. Choosing a checkpoint by test accuracy, then reporting that same accuracy, is also leakage.\n\n**Distribution shift** is different. The split can be clean, and later traffic can still differ from the data you measured. Report the count with the rate. Accuracy is correct examples divided by the held-out count, so `18 / 20` is `0.9`.\n\nAfter removing 5 leaked duplicates from 40 validation examples, 35 remain.\n\nThe next picture steps through the three splits. Train updates parameters. Validation chooses the checkpoint. Test is opened after those choices are frozen.\n\nSources, reviewed 20 Dec 2026: Goodfellow, Bengio and Courville (2016), chapter 5; Sculley et al. (2015). The protocols in the checks are original.",
               "sourceRefs": [
                 "goodfellow-2016",
                 "sculley-2015"
@@ -528,7 +528,7 @@
             {
               "id": "checkpoints-text-1",
               "type": "text",
-              "markdown": "# Checkpoints, failure and recovery\n\nA **checkpoint** is a saved training snapshot. Weights are enough to serve. Resume usually also needs optimizer state and a data cursor.\n\nThis lab ignores unusable rows: missing weights, a null or non-finite loss, or a step that went backwards. Among usable rows, the lowest validation loss wins. A tie keeps the earlier step.",
+              "markdown": "# Checkpoints, failure and recovery\n\nA **checkpoint** is a saved training snapshot. The **weights** are enough to serve predictions. Resuming training usually also needs **optimizer state**, such as Adam's moment buffers, and a **data cursor** for the next examples. Without those, a resumed run is not the same run.\n\nThis lab ignores unusable rows: missing weights, a null or non-finite loss, or a step that went backwards. **Non-finite** means a value such as NaN, which is not an ordinary number. Among usable rows, the lowest validation loss wins. A tie keeps the earlier step.\n\nRecovery restores that usable snapshot, not the last file on disk.\n\nThe first picture steps through four saved rows. One row has a missing validation loss and is unusable. Among the usable rows, the lowest validation loss is the earlier good step.",
               "sourceRefs": [
                 "breck-2017"
               ]
@@ -541,7 +541,7 @@
             {
               "id": "checkpoints-text-2",
               "type": "text",
-              "markdown": "## Keep the evidence words separate\n\nA metric was **computed**. A file was **submitted**. Storage **accepted** the bytes if the write completed. A later job **credited** that snapshot as the resume point.\n\nNone of those words means a person was paid, and none of them means the model is fit to serve. Restore a known good snapshot, not the last file on disk.\n\nSources, reviewed 20 Dec 2026: Breck et al. (2017). The lab recovery rule is original.",
+              "markdown": "## Keep the evidence words separate\n\nA metric was **computed**. A file was **submitted**. Storage **accepted** the bytes if the write completed. A later job **credited** that snapshot as the resume point. Each word supports only its own event. A later word is not implied by an earlier one.\n\nNone of those words means a person was paid, and none of them means the model is fit to serve. An upload that storage accepted can still be the wrong snapshot. Restore a known good checkpoint whose validation loss is finite.\n\nThe next picture steps through the four evidence words. Read what each word supports before treating a log line as a deploy or a payment.\n\nSources, reviewed 20 Dec 2026: Breck et al. (2017). The lab recovery rule is original.",
               "sourceRefs": [
                 "breck-2017"
               ]
@@ -580,7 +580,7 @@
             {
               "id": "distributed-text-1",
               "type": "text",
-              "markdown": "# Distributed training, only the parts you must not mix up\n\n**Data parallel** copies the model. Each rank reads a shard, then ranks all-reduce gradients so every copy applies the same update.\n\nIf the global batch is 32 and there are 4 ranks, each rank sees 8 examples when the split is even. A gradient sum that forgets to divide by the rank count scales the step.",
+              "markdown": "# Distributed training, only the parts you must not mix up\n\n**Data parallel** training copies the full model onto each **rank**, one worker in the group. Each rank reads a **shard**, a slice of the global batch.\n\nThe ranks then **all-reduce** gradients: they sum the gradients and share the result so every copy applies the same update. That shared update should use the mean, not the raw sum.\n\nIf the global batch is 32 and there are 4 ranks, each rank sees 8 examples when the split is even. A step with batch 8 and sequence length 16 holds `8 * 16 = 128` tokens.\n\nA gradient sum that forgets to divide by the rank count scales the step by that count.\n\nThe first picture keeps the global batch at 32. Change the rank count. Each rank sees 32 divided by the rank count. Forgetting to average the summed gradients scales the step.",
               "sourceRefs": [
                 "shoeybi-2019",
                 "rajbhandari-2020",
@@ -595,7 +595,7 @@
             {
               "id": "distributed-text-2",
               "type": "text",
-              "markdown": "## Three splits, plus a memory plan\n\n**Tensor parallel** splits one matrix multiply. **Pipeline parallel** puts different layers on different ranks. Those ranks do not hold the same layers.\n\nZeRO shards optimizer state, gradients or parameters on top of data parallel. It is a memory plan, not a fourth model split. FP32 Adam stores about 16 bytes per parameter before activations.\n\nSources, reviewed 20 Dec 2026: Shoeybi et al. (2019); Rajbhandari et al. (2020); Micikevicius et al. (2018). Accounting examples are original.",
+              "markdown": "## Three splits, plus a memory plan\n\n**Tensor parallel** splits one matrix multiply across ranks, so those ranks share one layer's arithmetic. **Pipeline parallel** puts different layers on different ranks. Those ranks do not hold the same layers, and a micro-batch moves through the stages.\n\n**ZeRO** shards optimizer state, gradients, or parameters on top of data parallel. It is a memory plan, not a fourth way to split the model math. FP32 **Adam** stores four values per parameter. At 4 bytes each, that is 16 bytes before activations.\n\nThe next picture lets you choose data parallel, tensor parallel, pipeline parallel, or ZeRO. Name the communication pattern before you name the plan.\n\nSources, reviewed 20 Dec 2026: Shoeybi et al. (2019); Rajbhandari et al. (2020); Micikevicius et al. (2018). Accounting examples are original.",
               "sourceRefs": [
                 "shoeybi-2019",
                 "rajbhandari-2020",
@@ -630,7 +630,7 @@
             {
               "id": "serving-text-1",
               "type": "text",
-              "markdown": "# Serving: prefill, decode and the KV cache\n\nServing a decoder usually has two phases. **Prefill** reads the prompt and fills the cache. **Decode** then produces one new token at a time from that cache.\n\nThe payload estimate is `layers * 2 * sequence * heads * head_dim * bytes`. The `2` is keys and values. The formula is payload, not allocator overhead.",
+              "markdown": "# Serving: prefill, decode and the KV cache\n\nServing a decoder usually has two phases. **Prefill** reads the prompt and writes the **KV cache**: the keys and values for positions already seen. **Decode** then produces one new token at a time from that cache, without recomputing every earlier position.\n\nThe payload estimate is `layers * 2 * sequence * heads * head_dim * bytes`. The `2` counts keys and values. `head_dim` is the width of one head. The formula counts payload bytes, not allocator overhead.\n\nDoubling the sequence length doubles that payload when the other sizes stay fixed.\n\nThe first picture uses 2 layers, 2 heads, head width 8, and FP16. Move the sequence length. Payload bytes equal 64 times the sequence length, and the plot shows that straight-line growth.",
               "sourceRefs": [
                 "pope-2022"
               ]
@@ -643,7 +643,7 @@
             {
               "id": "serving-text-2",
               "type": "text",
-              "markdown": "## Serving does not train\n\nDecode cost grows with cache length because each new query reads more keys. A replica that reloads a checkpoint is deploying weights. That reload is not an optimizer step.\n\nName the scarce resource: memory capacity, memory bandwidth, or compute.\n\nSources, reviewed 20 Dec 2026: Pope et al. (2022). The cache formula and worked size are original.",
+              "markdown": "## Serving does not train\n\nDecode slows as the conversation grows because each new query reads more cached keys. The weights can stay fixed while that happens. The first suspect is the growing cache, not a training label. Name the scarce resource: memory capacity, memory bandwidth, or compute.\n\nA **replica** is a serving copy of the model. Reloading a checkpoint onto that replica deploys weights that were already trained. The reload changes which weights answer requests. It is not an optimizer step, and a growing request log is not training either.\n\nThe next picture steps through prefill, decode, and reload. Prefill fills the cache. Decode reads a cache that grows by one position per new token. A checkpoint reload is a deploy.\n\nSources, reviewed 20 Dec 2026: Pope et al. (2022). The cache formula and worked size are original.",
               "sourceRefs": [
                 "pope-2022"
               ]
@@ -676,7 +676,7 @@
             {
               "id": "mlops-loop-text-1",
               "type": "text",
-              "markdown": "# The MLOps loop: data, experiments, deploy, watch, fail\n\nA model that trained once is not a system. Version the data and tokenizer. Record the experiment. Save a tested checkpoint. Evaluate on a frozen split. Deploy a named checkpoint. Monitor. Fail closed.\n\nIf the new replica is worse, roll back. Do not leave a broken deploy in place while you debate the cause.",
+              "markdown": "# The MLOps loop: data, experiments, deploy, watch, fail\n\nA model that trained once is not a system. The **MLOps loop** is the repeated path around that model. Version the data and the **tokenizer**, the program that turns text into token IDs.\n\nRecord the experiment. Save a tested checkpoint. Evaluate on a frozen split. Deploy a named checkpoint. Monitor the live error rate. Fail closed.\n\n**Fail closed** means that if the new replica is worse, roll back to the previous checkpoint first. Do not leave a broken deploy in place while you debate the cause. A successful upload is not a successful deploy.\n\nValidation NLL is one number you can compare across checkpoints, such as `1.31 - 1.18 = 0.13`.\n\nThe first picture steps through data, experiment, checkpoint, evaluate, deploy, monitor, and roll back. A later stage does not rewrite the evidence from an earlier one.",
               "sourceRefs": [
                 "sculley-2015",
                 "breck-2017",
@@ -691,7 +691,7 @@
             {
               "id": "mlops-loop-text-2",
               "type": "text",
-              "markdown": "## Facts first, guesses later\n\nWrite the measured numbers first. An error-rate split across replica groups is a fact. “The tokenizer must have changed” is a hypothesis until the hashes are compared.\n\nKeep computed, submitted, accepted and credited as separate records. Finishing this path is practice, not a certificate.\n\nSources, reviewed 20 Dec 2026: Sculley et al. (2015); Breck et al. (2017); Hoffmann et al. (2022). The incident table is invented teaching material, not a real outage.",
+              "markdown": "## Facts first, guesses later\n\nWrite the measured numbers first. An error rate is errors divided by requests, so 61 errors in 1000 requests is 6.1 percent. The gap from 0.5 percent to 6.1 percent is 5.6 percentage points. An error-rate split across replica groups is a fact.\n\n\"The tokenizer must have changed\" is a **hypothesis** until the tokenizer hashes are compared. A hash is a fingerprint of the tokenizer files. Keep computed, submitted, accepted, and credited as separate records. Accepted means storage wrote the bytes. Credited means a controller later marked that checkpoint current.\n\nFinishing this path is practice, not a certificate.\n\nThe next picture steps through an invented incident table. Error rates and validation NLL are measured. The tokenizer claim stays a hypothesis until the hashes are compared. Fail closed rolls back the worse replica.\n\nSources, reviewed 20 Dec 2026: Sculley et al. (2015); Breck et al. (2017); Hoffmann et al. (2022). The incident table is invented teaching material, not a real outage.",
               "sourceRefs": [
                 "sculley-2015",
                 "breck-2017",
@@ -2847,7 +2847,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -2905,7 +2905,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -3242,7 +3242,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1800,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -3250,11 +3250,11 @@
               "text": "Receive stores a request. Forward writes activations."
             },
             {
-              "atMs": 900,
+              "atMs": 0,
               "text": "Loss and gradient are numbers about the current parameters."
             },
             {
-              "atMs": 1800,
+              "atMs": 0,
               "text": "Only the update writes new parameter values."
             }
           ]
@@ -3507,7 +3507,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1800,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -3515,11 +3515,11 @@
             "event": "cue-0"
           },
           {
-            "atMs": 900,
+            "atMs": 0,
             "event": "cue-1"
           },
           {
-            "atMs": 1800,
+            "atMs": 0,
             "event": "cue-2"
           }
         ]
@@ -6998,7 +6998,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -7086,7 +7086,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -7300,7 +7300,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -7346,7 +7346,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -7869,7 +7869,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -7907,7 +7907,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -8084,7 +8084,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -8138,7 +8138,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -8448,7 +8448,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -8456,7 +8456,7 @@
               "text": "Predictions start at 0. Residuals are -1 and -3."
             },
             {
-              "atMs": 900,
+              "atMs": 0,
               "text": "Mean gradients are -1.5 and -2. The write stores 0.15 and 0.2."
             }
           ]
@@ -8543,7 +8543,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -8551,7 +8551,7 @@
             "event": "cue-0"
           },
           {
-            "atMs": 900,
+            "atMs": 0,
             "event": "cue-1"
           }
         ]
@@ -8689,7 +8689,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -8774,7 +8774,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -9406,7 +9406,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -9452,7 +9452,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -9658,7 +9658,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -9712,7 +9712,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -9895,7 +9895,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -9933,7 +9933,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -10468,7 +10468,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -10529,7 +10529,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -10784,7 +10784,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -10874,7 +10874,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -11016,7 +11016,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -11101,7 +11101,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -11416,7 +11416,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -11498,7 +11498,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -11713,7 +11713,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -11802,7 +11802,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -12051,7 +12051,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -12123,7 +12123,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -12378,7 +12378,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -12482,7 +12482,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -13034,7 +13034,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -13080,7 +13080,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -13247,7 +13247,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -13351,7 +13351,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -13627,7 +13627,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -13673,7 +13673,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -13888,7 +13888,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -13977,7 +13977,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -14337,7 +14337,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -14410,7 +14410,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {
@@ -14575,7 +14575,7 @@
           "breakpoint": 700
         },
         "timeline": {
-          "durationMs": 1000,
+          "durationMs": 0,
           "tracks": [],
           "cues": [
             {
@@ -14641,7 +14641,7 @@
         }
       },
       "timeline": {
-        "durationMs": 1000,
+        "durationMs": 0,
         "seekable": true,
         "cues": [
           {

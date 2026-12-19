@@ -18,6 +18,22 @@ for (const visual of course.visuals) {
     if (!panes.includes(visual.id) && !panes.includes('<')) throw new Error(`${visual.id} panes did not render`);
   }
   if (!visual.accessibility.description.trim()) throw new Error(`${visual.id} lacks a text alternative`);
+  const timeline = scene.timeline;
+  const animated = timeline.tracks.length > 0
+    || (timeline.staggers?.length ?? 0) > 0
+    || (timeline.colorTracks?.length ?? 0) > 0
+    || (timeline.cameraTracks?.length ?? 0) > 0;
+  if (timeline.durationMs > 0 && !animated) {
+    throw new Error(`${visual.id} shows Play but has no timeline animation`);
+  }
+  if (timeline.durationMs > 0) {
+    const start = renderSvg(evaluateScene(scene, { timeMs: 0 }), { idPrefix: `${visual.id}-t0`, title: visual.accessibility.description });
+    const end = renderSvg(evaluateScene(scene, { timeMs: timeline.durationMs }), { idPrefix: `${visual.id}-t1`, title: visual.accessibility.description });
+    if (start === end) throw new Error(`${visual.id} Play timeline does not change the picture`);
+  }
+  if (!animated && timeline.durationMs !== 0) {
+    throw new Error(`${visual.id} is static but still offers Play`);
+  }
 }
 for (const needed of ['equation', 'panes', 'gradient']) {
   if (![...course.visuals].some((visual) => sceneFeatures(fromVisualExperience(visual)).includes(needed))) {

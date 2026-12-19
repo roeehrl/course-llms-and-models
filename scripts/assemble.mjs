@@ -8,7 +8,7 @@ const readJson = async (rel) => JSON.parse(await readFile(new URL(rel, root), 'u
 const readText = async (rel) => readFile(new URL(rel, root), 'utf8');
 
 export const COURSE_ID = 'llms-and-models';
-export const COURSE_VERSION = '0.2.1';
+export const COURSE_VERSION = '0.2.2';
 
 const PATH = [
   { chapterId: 'compute', chapterTitle: 'Compute the model', episodeId: 'parameterized-model', title: 'A model is a parameterized program', lesson: 'parameterized-model', sources: ['goodfellow-2016'], families: ['pm-compute', 'pm-state'] },
