@@ -1,20 +1,17 @@
 # A tiny next-token model you can run
 
-This lab is a complete, tiny decoder step in standard-library Python. `data` contains:
+This lab is one decoder step. Build a query from the last token, keys and values for every prompt position, run scaled attention, then project to logits.
 
-- `tokens`: a list of integer IDs
-- `embeddings`: a table, one vector per vocabulary ID
-- `w_query`, `w_key`, `w_value`: square matrices
-- `w_out`: a matrix from model width to vocabulary size
+Return logits rounded to 4 decimals, and the greedy next ID: the smallest index that attains the maximum. The matrices stay fixed.
 
-For the last position, build a query from that token’s embedding, build keys and values for every position up to and including the last one, run scaled dot-product attention, then multiply the attention output by `w_out` to get logits. Return the logits rounded with `round(value, 4)`, and the greedy next ID: the smallest index whose logit equals the maximum.
+<!-- visual: decoder-step -->
 
-This is inference. The matrices do not change. If your attention forgets `sqrt(d_k)`, or reads a future token that is not in this prompt, hidden cases fail.
+## What a wrong contract looks like
 
-## What “train a small model” means here
+A missing `sqrt(d_k)`, a read past the prompt, or a generate path that edits weights is a different program. Hidden cases fail those.
 
-A full training job would repeat: forward, loss against the true next ID, backward, update. The sandbox time limit is a few seconds, so the graded task is the forward step you must get right before any update can be trusted. After the checks, you can add a loss and a finite-difference gradient in your own interpreter: nudge one weight, recompute the loss, and compare `(L_plus - L) / epsilon` with the gradient you believe. If those disagree, the backward pass is wrong even when the forward pass looks plausible.
+A later finite-difference check nudges one weight and compares the loss change with the claimed gradient. Disagreement means the backward pass is wrong.
 
-The second family asks you to name the first broken contract in a short decoder description: missing scale, missing causal bound, or a claimed weight update during generate.
+Sources, reviewed 20 Dec 2026: Vaswani et al. (2017); finite-difference advice from Goodfellow, Bengio and Courville (2016). The lab interface is original.
 
-Source notes, reviewed 19 Dec 2026: the decoder step follows Vaswani et al. (2017). Finite-difference checks follow the numerical-gradient advice in Goodfellow, Bengio and Courville (2016). The lab interface is original.
+<!-- visual: decoder-contract -->

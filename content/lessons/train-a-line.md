@@ -1,27 +1,17 @@
 # Train, break and inspect a line
 
-You will now train a one-feature linear model in ordinary Python. The sandbox gives you `solve(data)`. `data` holds lists `x` and `y`, starting values `w` and `b`, a learning rate `lr`, and a step count `steps`. For each step, compute the mean gradient of
+This lab trains `prediction = w * x + b` in standard-library Python. `solve(data)` receives `x`, `y`, `w`, `b`, `lr` and `steps`.
 
-```text
-L = (1 / (2n)) * sum_i (w * x_i + b - y_i)^2
-```
+Each step uses the **mean** gradient of half the mean squared residual, then writes both `w` and `b`. Return `w`, `b` and the final loss, each `round(value, 4)`.
 
-then write `w = w - lr * dL/dw` and `b = b - lr * dL/db`. Return `w`, `b` and the final loss, each rounded with Python `round(value, 4)`.
+<!-- visual: line-train-step -->
 
-On `x = [0, 1]`, `y = [1, 3]`, start `w = 0`, `b = 0`, `lr = 0.1`, one step:
+## Break one thing and watch
 
-- predictions are `0` and `0`
-- residuals are `-1` and `-3`
-- `dL/dw = ((-1)*0 + (-3)*1) / 2 = -1.5`
-- `dL/db = (-1 + -3) / 2 = -2`
-- `w` becomes `0.15`, `b` becomes `0.2`
+A zero learning rate must leave the start values unchanged. A missing bias update cannot shift the line. A summed gradient, without the divide by `n`, takes a larger step.
 
-Do that arithmetic before you trust a loop. A loop that updates `w` from a stale prediction, or that forgets to divide by `n`, will fit a different model.
+The sandbox has no NumPy, GPU or network. Hidden cases check the update, not a printed trace.
 
-## Break it on purpose
+Sources, reviewed 20 Dec 2026: Baydin et al. (2018); Rumelhart, Hinton and Williams (1986). The one-feature lab is original.
 
-After the first passing run, change one thing and watch the loss: set `lr` to `0`, set `lr` large enough to diverge, or drop the bias update. Those experiments belong in your own interpreter. The graded task only accepts a correct `solve`. The second family asks you to name the bug in a short description of broken training code.
-
-The sandbox runs standard-library Python only. There is no NumPy, no GPU and no network. That is enough to train this model, and enough to see a wrong update fail hidden cases.
-
-Source notes, reviewed 19 Dec 2026: reverse-mode accumulation of a scalar loss is the method surveyed by Baydin et al. (2018) and introduced for multilayer networks by Rumelhart, Hinton and Williams (1986). The one-feature lab is original.
+<!-- visual: line-break-cases -->

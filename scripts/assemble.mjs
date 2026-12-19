@@ -8,7 +8,7 @@ const readJson = async (rel) => JSON.parse(await readFile(new URL(rel, root), 'u
 const readText = async (rel) => readFile(new URL(rel, root), 'utf8');
 
 export const COURSE_ID = 'llms-and-models';
-export const COURSE_VERSION = '0.2.0';
+export const COURSE_VERSION = '0.2.1';
 
 const PATH = [
   { chapterId: 'compute', chapterTitle: 'Compute the model', episodeId: 'parameterized-model', title: 'A model is a parameterized program', lesson: 'parameterized-model', sources: ['goodfellow-2016'], families: ['pm-compute', 'pm-state'] },
@@ -26,9 +26,23 @@ const PATH = [
 ];
 
 function splitLesson(markdown) {
-  const parts = markdown.trim().split(/\n(?=## )/);
-  if (parts.length < 2) throw new Error('Each lesson needs a second section starting with ##');
-  return parts.map((part) => part.trim());
+  const chunks = markdown.trim().split(/\n<!-- visual: ([a-z0-9-]+) -->\n?/);
+  if (chunks.at(-1) === '') chunks.pop();
+  if (chunks.length < 4 || chunks.length % 2 !== 0) {
+    throw new Error('Each lesson needs short text, a visual marker, more short text, and a final visual marker');
+  }
+  const blocks = [];
+  for (let index = 0; index < chunks.length; index += 1) {
+    const chunk = chunks[index].trim();
+    if (index % 2 === 0) {
+      if (!chunk) throw new Error('Each visual marker must follow a short reading part');
+      blocks.push({ type: 'text', markdown: chunk });
+    } else {
+      blocks.push({ type: 'visual', visualId: chunk });
+    }
+  }
+  if (blocks.at(-1)?.type !== 'visual') throw new Error('Each lesson must end with a visual before the check');
+  return blocks;
 }
 
 export async function assembleCourse() {
@@ -48,22 +62,34 @@ export async function assembleCourse() {
   const gates = [];
   for (const [index, step] of PATH.entries()) {
     const markdown = await readText(`content/lessons/${step.lesson}.md`);
-    const [first, second] = splitLesson(markdown);
+    const lessonBlocks = splitLesson(markdown);
+    const expectedVisuals = VISUAL_BY_EPISODE[step.episodeId];
+    const foundVisuals = lessonBlocks.filter((block) => block.type === 'visual').map((block) => block.visualId);
+    if (JSON.stringify(foundVisuals) !== JSON.stringify(expectedVisuals)) {
+      throw new Error(`Lesson ${step.lesson} visuals ${foundVisuals.join(',')} do not match ${expectedVisuals.join(',')}`);
+    }
     const familyItems = step.families.flatMap((family) => {
       const list = byFamily.get(family);
       if (!list || list.length < 3) throw new Error(`Family ${family} needs three variants`);
       return list;
     });
     const shown = step.families.map((family) => byFamily.get(family)[0].id);
+    let textIndex = 0;
+    let visualIndex = 0;
     const episode = {
       id: step.episodeId,
       title: step.title,
       objectiveIds: [step.episodeId],
       gateId: `${step.episodeId}-gate`,
       blocks: [
-        { id: `${step.episodeId}-text-1`, type: 'text', markdown: first, sourceRefs: step.sources },
-        { id: `${step.episodeId}-visual`, type: 'visual', visualId: VISUAL_BY_EPISODE[step.episodeId] },
-        { id: `${step.episodeId}-text-2`, type: 'text', markdown: second, sourceRefs: step.sources },
+        ...lessonBlocks.map((block) => {
+          if (block.type === 'text') {
+            textIndex += 1;
+            return { id: `${step.episodeId}-text-${textIndex}`, type: 'text', markdown: block.markdown, sourceRefs: step.sources };
+          }
+          visualIndex += 1;
+          return { id: `${step.episodeId}-visual-${visualIndex}`, type: 'visual', visualId: block.visualId };
+        }),
         { id: `${step.episodeId}-check-1`, type: 'assessment', assessmentId: shown[0] },
         { id: `${step.episodeId}-check-2`, type: 'assessment', assessmentId: shown[1] },
       ],
@@ -92,7 +118,7 @@ export async function assembleCourse() {
     id: COURSE_ID,
     version: COURSE_VERSION,
     title: 'LLMs and models: a crash course',
-    summary: 'A short engineer path from tensors and one training step through transformers, evaluation, checkpoints, distributed training, serving and the MLOps loop. Practicals train, break and recover a small model in standard-library Python. Finishing is practice, not a certificate.',
+    summary: 'A short visual engineer path from tensors and one training step through transformers, evaluation, checkpoints, distributed training, serving and the MLOps loop. Practicals train, break and recover a small model in standard-library Python. Finishing is practice, not a certificate.',
     locale: 'en',
     platforms: ['web'],
     objectives,
