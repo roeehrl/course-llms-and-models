@@ -13,7 +13,7 @@ test('crash course validates, publishes and compiles', () => {
   assert.deepEqual(publicationIssues(course), []);
   const compiled = compileCourse(course);
   assert.equal(verifyCompiledCourse(compiled), true);
-  assert.equal(course.version, '0.2.2');
+  assert.equal(course.version, '0.2.3');
   assert.equal(course.chapters.length, 5);
   assert.equal(course.chapters.flatMap((chapter) => chapter.episodes).length, 12);
   assert.equal(course.visuals.length, 24);
@@ -28,7 +28,7 @@ test('each lesson is short reading, then a visual, then the check', () => {
     assert.equal(episode.blocks[firstCheck - 1].type, 'visual', episode.id);
     for (const block of episode.blocks.filter((item) => item.type === 'text')) {
       const words = block.markdown.trim().split(/\s+/);
-      assert.ok(words.length >= 100 && words.length <= 170, `${episode.id} ${block.id} has ${words.length} words`);
+      assert.ok(words.length >= 220 && words.length <= 360, `${episode.id} ${block.id} has ${words.length} words`);
       for (const paragraph of block.markdown.split(/\n\n+/)) {
         assert.ok(paragraph.trim().split(/\s+/).length <= 48, `${block.id} has a long paragraph`);
       }

@@ -73,7 +73,7 @@ for episode in episodes:
         if block["type"] != "text":
             continue
         words = block["markdown"].split()
-        assert 100 <= len(words) <= 170, (episode["id"], block["id"], len(words))
+        assert 220 <= len(words) <= 360, (episode["id"], block["id"], len(words))
         for paragraph in block["markdown"].split("\n\n"):
             assert len(paragraph.split()) <= 48, (episode["id"], block["id"], len(paragraph.split()))
     gate = next(gate for gate in course["gates"] if gate["id"] == episode["gateId"])
